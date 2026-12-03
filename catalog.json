@@ -1,0 +1,261 @@
+{
+  "version": "0.0.5",
+  "revision": "12c9d60",
+  "settings": {
+    "companionName": {
+      "value": "Олег"
+    },
+    "searchRadius": {
+      "value": 64,
+      "min": 16,
+      "max": 128
+    },
+    "autonomousSpeech": {
+      "value": true
+    },
+    "fishingInvitations": {
+      "value": true
+    },
+    "fishingInviteMinutes": {
+      "value": 20,
+      "min": 5,
+      "max": 60
+    },
+    "fishingLeisureMinutes": {
+      "value": 20,
+      "min": 0,
+      "max": 60
+    },
+    "companionSleep": {
+      "value": true
+    },
+    "sleepWithPlayer": {
+      "value": true
+    },
+    "petCat": {
+      "value": true
+    },
+    "petDog": {
+      "value": true
+    },
+    "petParrot": {
+      "value": true
+    },
+    "petHorse": {
+      "value": true
+    },
+    "catSearchRadius": {
+      "value": 64,
+      "min": 32,
+      "max": 128
+    },
+    "jokes": {
+      "value": true
+    },
+    "jokeIntervalMinutes": {
+      "value": 30,
+      "min": 1,
+      "max": 60
+    },
+    "shortMurmurs": {
+      "value": true
+    },
+    "murmurIntervalPercent": {
+      "value": 100,
+      "min": 25,
+      "max": 400
+    },
+    "companionMarker": {
+      "value": true
+    },
+    "moodPanel": {
+      "value": true
+    },
+    "damageNumbers": {
+      "value": true
+    },
+    "companionChunkLoading": {
+      "value": true
+    },
+    "diagnosticLogging": {
+      "value": true
+    },
+    "voiceDistance": {
+      "value": 32,
+      "min": 8,
+      "max": 64
+    },
+    "windowsVoice": {
+      "value": true
+    },
+    "macosVoice": {
+      "value": true
+    },
+    "openRouterMicrophone": {
+      "value": true
+    },
+    "apiKey": {
+      "value": ""
+    },
+    "model": {
+      "value": "deepseek/deepseek-v4.1-flash"
+    },
+    "apiUrl": {
+      "value": ""
+    },
+    "thinking": {
+      "value": false
+    },
+    "temperature": {
+      "value": ""
+    },
+    "topP": {
+      "value": ""
+    },
+    "speechProvider": {
+      "value": "INWORLD"
+    },
+    "inworldApiKey": {
+      "value": ""
+    },
+    "inworldVoiceId": {
+      "value": "Ashley"
+    },
+    "elevenLabsApiKey": {
+      "value": ""
+    },
+    "elevenLabsVoiceId": {
+      "value": ""
+    },
+    "personality": {
+      "value": "Ты мой товарищ по выживанию в Minecraft: язвительный, разговорчивый и надёжный. Помни наш разговор, интересуйся происходящим, шути и матерись естественно, без постоянных комплиментов."
+    },
+    "deathRecoveryAttempts": {
+      "value": 5,
+      "min": 1,
+      "max": 20
+    },
+    "deathRecoveryDeaths": {
+      "value": 10,
+      "min": 1,
+      "max": 50
+    },
+    "deathRecovery": {
+      "value": true
+    },
+    "guardNearestToPlayer": {
+      "value": true
+    },
+    "otherContainers": {
+      "value": true
+    },
+    "urgentOrder": {
+      "value": true
+    },
+    "boatRide": {
+      "value": true
+    },
+    "boatCrossing": {
+      "value": true
+    },
+    "boatClutch": {
+      "value": true
+    },
+    "selfExtinguish": {
+      "value": true
+    },
+    "ownShield": {
+      "value": true
+    },
+    "columnDescent": {
+      "value": true
+    },
+    "playsByTheFire": {
+      "value": true
+    },
+    "replantSaplings": {
+      "value": true
+    },
+    "rightToolForBlock": {
+      "value": true
+    },
+    "fenceGates": {
+      "value": true
+    },
+    "highGround": {
+      "value": true
+    },
+    "creeperWall": {
+      "value": true
+    },
+    "lavaBridge": {
+      "value": true
+    },
+    "caveExit": {
+      "value": true
+    },
+    "playerDeathPlaces": {
+      "value": true
+    },
+    "landscapeUnderstanding": {
+      "value": true
+    },
+    "longTermMemory": {
+      "value": true
+    },
+    "sampleOrder": {
+      "value": true
+    },
+    "breakTargetBlock": {
+      "value": true
+    },
+    "pickUpNearby": {
+      "value": true
+    },
+    "pickUpRadius": {
+      "value": 16,
+      "min": 4,
+      "max": 32
+    },
+    "markers": {
+      "value": true
+    }
+  },
+  "abilities": [
+    "добываю дерево, камень, землю, руду и разные вещи, обтёсываю брёвна",
+    "делаю вещи и плавлю руду в печи, себе — меч и щит",
+    "строю дом, загон для животных и деревенские постройки",
+    "делаю грядки, удобряю их костной мукой, собираю урожай и компост",
+    "раскладываю вещи в сундуки, бочки, печи и воронки, забираю их оттуда",
+    "развожу животных и охочусь на них",
+    "стригу овец, дою коров, собираю яйца и мёд",
+    "бьюсь с монстрами и охраняю тебя",
+    "хожу за тобой, жду, гуляю и прихожу на зов",
+    "подбираю то, что лежит рядом",
+    "запоминаю места и твой дом, вожу тебя туда",
+    "строю портал, генератор булыжника, голема и снеговика",
+    "хожу в Незер за кварцем и незераком, если рядом портал",
+    "иду в нужную сторону и захожу в портал",
+    "сажусь за вёсла, везу тебя по заданному курсу и причаливаю по команде",
+    "веду к крепости Края по оку и вставляю очи в портал",
+    "рыбачу удочкой и иногда ловлю рыбу сам у воды",
+    "ложусь спать в кровать, когда сон включён в настройках",
+    "ем из своей сумки, когда ты просишь поесть",
+    "осматриваю местность и веду к замеченной пещере или руде",
+    "помню наш спуск и вывожу из пещеры",
+    "помню места твоей смерти и вожу к ним",
+    "ищу и приручаю кота, пса или попугая",
+    "рассказываю о питомцах и где их видел",
+    "нахожу и приручаю дикую лошадь, седлаю её и еду за тобой",
+    "нахожу своих питомцев и зову их за собой",
+    "оставляю питомцев сидеть здесь или дома",
+    "надеваю снаряжение, чиню вещи и снимаю чары",
+    "приношу предметы по образцу из твоей руки",
+    "даю тебе вещи и ставлю блоки",
+    "ломаю стоящий рядом блок и отдаю тебе",
+    "ломаю один блок под твоим прицелом и подбираю добычу",
+    "ищу торговцев и торгую с ними",
+    "берусь за долгую цель — броня, Незер, дракон — иду, докуда смогу",
+    "играю на гитаре у костра"
+  ]
+}
