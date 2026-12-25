@@ -90,7 +90,7 @@ def gate():
             if len(batch) < 100:
                 break
     cost, wins, misses = history(first, current, runs, receipts)
-    summary(f"### Sol pilot · {slot}/{SLOTS}\n\nPrevious verified candidates: **{wins}**. "
+    summary(f"### Oleg Bot · {slot}/{SLOTS}\n\nPrevious verified candidates: **{wins}**. "
             f"Consecutive checks without a verified fix: {misses}. "
             f"Prior estimated spend including reservations: ${cost / 1e6:.4f}.")
     if misses >= MISS_LIMIT or cost + RESERVE > BUDGET:

@@ -440,7 +440,7 @@ Java или кириллице в сообщении/расшифровке го
 
 ## Проверка исправлений в форке Oleg-Soroko
 
-В [Sol pilot](https://github.com/Oleg-Soroko/AI-Companion/actions/workflows/sol-pilot.yml) владелец форка
+В [Oleg Bot](https://github.com/Oleg-Soroko/AI-Companion/actions/workflows/sol-pilot.yml) владелец форка
 запускает эксперимент через **Run workflow** на `main`. Сначала создайте отдельный проект OpenAI с жёстким
 лимитом $10 и добавьте ключ в Actions secrets форка под именем `AI_FIX_OPENAI_API_KEY`.
 Используется Responses API с GPT-6.2 Sol Medium. Ключ не нужен для игры или локальной проверки
