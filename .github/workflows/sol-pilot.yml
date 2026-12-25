@@ -6,7 +6,8 @@ on:
     paths: ['.github/sol/**', '.github/workflows/sol-pilot.yml']
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'
+    # The first event in each HH:17 window runs the analysis. Later events cover missed triggers.
+    - cron: '17,37,57 * * * *'
 
 permissions:
   contents: read
