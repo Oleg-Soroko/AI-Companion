@@ -6,7 +6,7 @@ on:
     paths: ['.github/sol/**', '.github/workflows/sol-pilot.yml']
   workflow_dispatch:
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '17 * * * *'
 
 permissions:
   contents: read
