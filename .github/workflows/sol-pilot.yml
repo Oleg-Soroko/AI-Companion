@@ -1,0 +1,145 @@
+name: Sol pilot
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/sol/**', '.github/workflows/sol-pilot.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */3 * * *'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sol-pilot
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'Oleg-Soroko/AI-Companion' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      (github.event_name != 'workflow_dispatch' || github.actor == 'Oleg-Soroko')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      status: ${{ steps.propose.outputs.status }}
+      method: ${{ steps.propose.outputs.method }}
+      suite: ${{ steps.propose.outputs.suite }}
+      artifact: ${{ steps.receipt.outputs.artifact-id }}
+      cost: ${{ steps.propose.outputs.cost }}
+      prior: ${{ steps.gate.outputs.prior }}
+      wins: ${{ steps.gate.outputs.wins }}
+      misses: ${{ steps.gate.outputs.misses }}
+      slot: ${{ steps.gate.outputs.slot }}
+      stop: ${{ steps.gate.outputs.stop }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Offline self-check
+        run: python3 -B .github/sol/test_pilot.py
+      - name: Check owner start, budget and previous results
+        if: github.event_name != 'push'
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/sol/pilot.py gate
+      - name: Review one Java class
+        id: propose
+        if: steps.gate.outputs.slot != ''
+        env:
+          AI_FIX_OPENAI_API_KEY: ${{ secrets.AI_FIX_OPENAI_API_KEY }}
+          SLOT: ${{ steps.gate.outputs.slot }}
+        run: python3 -B .github/sol/pilot.py propose "$SLOT"
+      - name: Save the result before running any generated code
+        id: receipt
+        if: steps.propose.outputs.status != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sol-v1-${{ steps.propose.outputs.cost }}-${{ steps.propose.outputs.status }}
+          path: proposal/
+          if-no-files-found: error
+          retention-days: 30
+
+  verify:
+    needs: inspect
+    if: github.run_attempt == 1 && needs.inspect.outputs.status == 'candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.inspect.outputs.artifact }}
+          path: proposal/
+          merge-multiple: true
+      - name: Reproduce, build, run 16 separate batches and the related test suite
+        env:
+          METHOD: ${{ needs.inspect.outputs.method }}
+          SUITE: ${{ needs.inspect.outputs.suite }}
+        run: |
+          python3 -B .github/sol/verify.py "$METHOD" "$SUITE"
+          bash scripts/switch-check.sh > "$RUNNER_TEMP/switch-check.log" 2>&1
+
+  report:
+    needs: [inspect, verify]
+    if: >-
+      always() && github.run_attempt == 1 && needs.inspect.outputs.slot != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      stop: ${{ steps.totals.outputs.stop }}
+    steps:
+      - name: Count only verified candidates
+        id: totals
+        env:
+          STATE: ${{ needs.inspect.outputs.status }}
+          PASSED: ${{ needs.verify.result }}
+          WINS: ${{ needs.inspect.outputs.wins }}
+          MISSES: ${{ needs.inspect.outputs.misses }}
+          PRIOR: ${{ needs.inspect.outputs.prior }}
+          COST: ${{ needs.inspect.outputs.cost }}
+          SLOT: ${{ needs.inspect.outputs.slot }}
+        run: |
+          if [[ "$STATE" == candidate && "$PASSED" == success ]]; then
+            WINS=$((WINS + 1))
+            MISSES=0
+            verdict="Verified candidate · review.patch ready for human review"
+          else
+            MISSES=$((MISSES + 1))
+            verdict="No verified fix · ${STATE:-failed or missing key}"
+          fi
+          {
+            echo "### $verdict"
+            echo "Verified candidates: **$WINS** in **$SLOT** trial slots. No changes pushed."
+            printf 'Estimated cost plus missing reservations: $%d.%06d\n' \
+              "$(((PRIOR + ${COST:-190000}) / 1000000))" "$(((PRIOR + ${COST:-190000}) % 1000000))"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if (( MISSES >= 5 || SLOT >= 50 )); then echo "stop=true" >> "$GITHUB_OUTPUT"; fi
+
+  finish:
+    needs: [inspect, report]
+    if: >-
+      always() && github.run_attempt == 1 && github.repository == 'Oleg-Soroko/AI-Companion' &&
+      (needs.inspect.outputs.stop == 'true' || needs.report.outputs.stop == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Disable this pilot after its final check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT repos/Oleg-Soroko/AI-Companion/actions/workflows/sol-pilot.yml/disable
