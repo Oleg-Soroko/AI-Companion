@@ -3,6 +3,7 @@
 import difflib
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 import re
 import sys
@@ -40,14 +41,35 @@ def github(endpoint):
         return json.load(response)
 
 
-def history(first, current, runs, receipts):
-    """Only trust receipts from this workflow's own run IDs. Missing receipts consume a full slot."""
+def trial_runs(first, current, runs):
+    """Count the first trigger in each hourly window, even if its model call failed."""
     by_number = {r["run_number"]: r for r in runs}
+    checks = []
+    hours = set()
+    for number in range(first, current + 1):
+        run = by_number.get(number)
+        if not run:
+            raise SystemExit("Incomplete workflow history. No API calls.")
+        if run["head_branch"] != "main" or run["event"] not in ("workflow_dispatch", "schedule"):
+            continue
+        if run["event"] == "workflow_dispatch" and run["actor"]["login"] != "Oleg-Soroko":
+            continue
+        # Use the creation time, not the time a delayed runner starts. Windows begin at HH:17 UTC.
+        timestamp = datetime.fromisoformat(run["created_at"]).timestamp()
+        hour = int(timestamp - 17 * 60) // 3600
+        if hour in hours:
+            continue
+        hours.add(hour)
+        checks.append(run)
+    return checks
+
+
+def history(runs, receipts):
+    """Only trust receipts from this workflow's own run IDs. Missing receipts consume a full slot."""
     cost = wins = misses = 0
-    for n in range(first, current):
-        run = by_number.get(n)
-        receipt = receipts.get(run["id"]) if run else None
-        if run and run["status"] != "completed":
+    for run in runs:
+        receipt = receipts.get(run["id"])
+        if run["status"] != "completed":
             raise SystemExit("A previous run has not finished.")
         cost += receipt[0] if receipt else RESERVE
         if (receipt and receipt[1] == "candidate" and run["conclusion"] == "success"
@@ -63,8 +85,8 @@ def history(first, current, runs, receipts):
 
 def gate():
     current = int(os.environ["GITHUB_RUN_NUMBER"])
-    runs_url = "workflows/sol-pilot.yml/runs?branch=main&per_page=100"
-    manual = github(runs_url + "&event=workflow_dispatch")
+    runs_url = "workflows/sol-pilot.yml/runs?per_page=100"
+    manual = github(runs_url + "&branch=main&event=workflow_dispatch")
     starts = [r["run_number"] for r in manual["workflow_runs"] if r["actor"]["login"] == "Oleg-Soroko"]
     if not starts and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
         raise SystemExit("Owner start not visible to GitHub yet. No API calls.")
@@ -72,15 +94,27 @@ def gate():
         summary("Waiting for the owner to start the trial with Run workflow. No API calls.")
         return
     first = min(starts)
-    slot = current - first + 1
-    if slot < 1 or slot > SLOTS or manual["total_count"] > 100:
+    if current < first or manual["total_count"] > 100:
+        summary("Trial closed. No API calls.")
+        output("stop", "true")
+        return
+    runs = []
+    for page in range(1, 5):
+        batch = github(f"{runs_url}&page={page}")["workflow_runs"]
+        runs.extend(batch)
+        if len(batch) < 100 or any(r["run_number"] == first for r in batch):
+            break
+    checks = trial_runs(first, current, runs)
+    if not checks or checks[-1]["run_number"] != current:
+        summary("This hourly window has already been checked. No API calls.")
+        return
+    slot = len(checks)
+    if slot > SLOTS:
         summary("Trial closed. No API calls.")
         output("stop", "true")
         return
     receipts = {}
-    runs = []
     if slot > 1:
-        runs = github(runs_url)["workflow_runs"]
         for page in (1, 2):
             batch = github(f"artifacts?per_page=100&page={page}")["artifacts"]
             for artifact in batch:
@@ -89,15 +123,15 @@ def gate():
                     receipts[artifact["workflow_run"]["id"]] = (int(m[1]), m[2])
             if len(batch) < 100:
                 break
-    cost, wins, misses = history(first, current, runs, receipts)
+    prior = checks[:-1]
+    cost, wins, misses = history(prior, receipts)
     summary(f"### Oleg Bot · {slot}/{SLOTS}\n\nPrevious verified candidates: **{wins}**. "
             f"Consecutive checks without a verified fix: {misses}. "
             f"Prior estimated spend including reservations: ${cost / 1e6:.4f}.")
     if misses >= MISS_LIMIT or cost + RESERVE > BUDGET:
         output("stop", "true")
         summary("Trial stopped. No API calls.")
-    elif os.environ["GITHUB_EVENT_NAME"] == "schedule" and not any(
-            first <= r["run_number"] < current and r["id"] in receipts for r in runs):
+    elif os.environ["GITHUB_EVENT_NAME"] == "schedule" and not any(r["id"] in receipts for r in prior):
         summary("No trial receipts. Check the secret and start manually.")
     else:
         output("slot", slot)

@@ -7,14 +7,19 @@ import contextlib
 import io
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pilot
 import verify
 
 
-def run(number, outcome="success"):
+def run(number, outcome="success", event="schedule", minute=17, hour=None):
+    created = datetime(2026, 12, 22, tzinfo=timezone.utc) + timedelta(
+        hours=number if hour is None else hour, minutes=minute)
     return {"id": 100 + number, "run_number": number, "status": "completed",
+            "created_at": created.isoformat().replace("+00:00", "Z"),
+            "event": event, "head_branch": "main",
             "actor": {"login": "Oleg-Soroko"}, "conclusion": outcome, "run_attempt": 1}
 
 
@@ -38,7 +43,9 @@ class PilotTests(unittest.TestCase):
 
     def test_first_manual_and_last_slot(self):
         os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
-        with patch.object(pilot, "github", return_value={"workflow_runs": [run(7)], "total_count": 1}):
+        first = {"workflow_runs": [run(7, event="workflow_dispatch")], "total_count": 1}
+        with patch.object(pilot, "github", side_effect=[first, first, first,
+                          {"workflow_runs": [run(i) for i in range(7, 58)]}]):
             pilot.gate()
             self.assertIn("slot=1\n", (self.base / "out").read_text())
             os.environ["GITHUB_RUN_NUMBER"] = "57"
@@ -49,13 +56,13 @@ class PilotTests(unittest.TestCase):
     def test_history_counts_only_verified_candidates(self):
         runs = [run(1), run(2, "failure"), run(3), run(4)]
         receipts = {101: (1000, "candidate"), 102: (2000, "candidate"), 103: (900, "clear")}
-        self.assertEqual(pilot.history(1, 5, runs, receipts), (3900 + pilot.RESERVE, 1, 3))
+        self.assertEqual(pilot.history(runs, receipts), (3900 + pilot.RESERVE, 1, 3))
         with self.assertRaises(SystemExit):
-            pilot.history(1, 2, [dict(run(1), status="queued")], receipts)
+            pilot.history([dict(run(1), status="queued")], receipts)
 
     def test_stop_after_five_misses(self):
         replies = [{"workflow_runs": [run(2)], "total_count": 1},
-                   {"workflow_runs": [run(i) for i in range(2, 7)]},
+                   {"workflow_runs": [run(i) for i in range(2, 8)]},
                    {"artifacts": [{"name": "sol-v1-8500-clear", "workflow_run": {"id": 100+i}}
                                   for i in range(2, 7)]}]
         with patch.object(pilot, "github", side_effect=replies):
@@ -65,7 +72,7 @@ class PilotTests(unittest.TestCase):
     def test_schedule_requires_an_actual_owner_receipt(self):
         for receipt_id, expected in [(99, False), (106, True)]:
             replies = [{"workflow_runs": [run(6)], "total_count": 1},
-                       {"workflow_runs": [run(6)]},
+                       {"workflow_runs": [run(6), run(7)]},
                        {"artifacts": [{"name": "sol-v1-5000-clear", "workflow_run": {"id": receipt_id}}]}]
             with patch.object(pilot, "github", side_effect=replies):
                 pilot.gate()
@@ -77,6 +84,40 @@ class PilotTests(unittest.TestCase):
         for prod, suite, _ in targets:
             self.assertTrue(prod.is_file() and suite.is_file())
             self.assertRegex(suite.stem, "^Companion[A-Za-z0-9]+Tests$")
+
+    def test_pushes_do_not_take_slots_and_only_one_schedule_per_hour_counts(self):
+        runs = [run(1, event="workflow_dispatch"), run(2, event="push"),
+                run(3, minute=37, hour=3), run(4, minute=57, hour=3),
+                run(5, minute=6, hour=4), run(6, minute=17, hour=4)]
+        self.assertEqual([r["id"] for r in pilot.trial_runs(1, 6, runs[::-1])], [101, 103, 106])
+        with self.assertRaises(SystemExit):
+            pilot.trial_runs(1, 6, runs[1:])
+
+    def test_late_trigger_does_not_issue_another_request(self):
+        runs = [run(5, event="workflow_dispatch"), run(6), run(7, hour=6, minute=37)]
+        with patch.object(pilot, "github", side_effect=[
+                {"workflow_runs": [runs[0]], "total_count": 1}, {"workflow_runs": runs}]):
+            pilot.gate()
+        self.assertFalse((self.base / "out").exists())
+
+    def test_paginated_checks_keep_the_trial_number(self):
+        runs = [run(1, event="workflow_dispatch", hour=0)]
+        for hour in range(1, 36):
+            for minute in (17, 37, 57):
+                runs.append(run(len(runs) + 1, hour=hour, minute=minute))
+        runs.append(run(len(runs) + 1, hour=36))
+        os.environ["GITHUB_RUN_NUMBER"] = str(len(runs))
+        receipts = [{"name": "sol-v1-5000-candidate", "workflow_run": {"id": r["id"]}}
+                    for r in runs[1:-1:3]]
+        replies = [{"workflow_runs": runs[:1], "total_count": 1},
+                   {"workflow_runs": runs[-100:][::-1]}, {"workflow_runs": runs[:-100][::-1]},
+                   {"artifacts": receipts}]
+        with patch.object(pilot, "github", side_effect=replies):
+            pilot.gate()
+        data = (self.base / "out").read_text()
+        self.assertIn("slot=37\n", data)
+        self.assertIn("wins=35\n", data)
+        self.assertIn(f"prior={pilot.RESERVE + 35 * 5000}\n", data)
 
     def test_missing_key_and_oversize_request(self):
         with patch.object(pilot, "api") as api:
