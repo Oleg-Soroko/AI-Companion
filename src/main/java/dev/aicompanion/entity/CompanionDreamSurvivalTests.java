@@ -95,11 +95,15 @@ public final class CompanionDreamSurvivalTests {
         }
         if (project == DreamProject.CITY) {
             // GameTest seals the test volume with an invisible barrier. The scaffold needs open sky.
-            var roof = h.absolutePos(new BlockPos(12, 4, 12));
-            for (int y = roof.getY(); y <= 202; y++) {
-                var pos = roof.atY(y);
-                if (level.getBlockState(pos).is(Blocks.BARRIER)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            for (int z : new int[]{12, 16}) {
+                var roof = h.absolutePos(new BlockPos(12, 4, z));
+                for (int y = roof.getY(); y <= 202; y++) {
+                    var pos = roof.atY(y);
+                    if (level.getBlockState(pos).is(Blocks.BARRIER)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
             }
+            // The first open column starts on an inaccessible roof left by an earlier project.
+            for (var tile : BlockPos.betweenClosed(11, 7, 11, 13, 7, 13)) h.setBlock(tile, Blocks.OAK_PLANKS);
         }
         var oleg = h.spawn(AICompanionMod.COMPANION.get(), 16, 4, 16);
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
@@ -108,7 +112,8 @@ public final class CompanionDreamSurvivalTests {
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         new io.netty.channel.embedded.EmbeddedChannel(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        var feet = h.absolutePos(new BlockPos(20, 4, 17));
+        // Stand in the right bookshelf of the first candidate and stay there until the gift lands.
+        var feet = h.absolutePos(project == DreamProject.LIBRARY ? new BlockPos(15, 4, 11) : new BlockPos(20, 4, 17));
         player.teleportTo(feet.getX() + .5, feet.getY(), feet.getZ() + .5);
         player.setGameMode(GameType.SURVIVAL);
         oleg.setOwnerId(player.getUUID());
