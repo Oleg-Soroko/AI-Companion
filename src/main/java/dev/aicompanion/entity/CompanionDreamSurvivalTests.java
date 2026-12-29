@@ -107,7 +107,9 @@ public final class CompanionDreamSurvivalTests {
         for (var pos : BlockPos.betweenClosed(1, 0, 1, 30, 12, 30)) {
             h.setBlock(pos, pos.getY() < 3 ? Blocks.DIRT : pos.getY() == 3 ? Blocks.GRASS_BLOCK : Blocks.AIR);
         }
-        for (int x : new int[]{23, 28}) for (int z = 3; z <= 28; z += 5) {
+        // The second wood order has to find the trees across the work area from the first grove.
+        int[] rows = project == DreamProject.RESERVE ? new int[]{2, 30} : new int[]{23, 28};
+        for (int x : rows) for (int z = 3; z <= 28; z += project == DreamProject.RESERVE ? 7 : 5) {
             for (int y = 4; y < 9; y++) h.setBlock(x, y, z, Blocks.OAK_LOG);
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
                 h.setBlock(x + i, 9, z + j, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
@@ -165,11 +167,20 @@ public final class CompanionDreamSurvivalTests {
             if (journal.gift() != null && level.getEntity(journal.gift()) instanceof net.minecraft.world.entity.item.ItemEntity gift) {
                 // An embedded connection sends no movement packets. Walk only the recipient to the landed gift.
                 var delta = gift.position().subtract(player.position()).multiply(1, 0, 1);
-                if (gift.onGround() && delta.length() > .3) player.move(net.minecraft.world.entity.MoverType.PLAYER, delta.normalize().scale(.15));
+                if (gift.onGround()) {
+                    // Soil for the pillar can leave a step down. An embedded player has no client gravity.
+                    double dy = player.onGround() && (player.horizontalCollision || gift.getY() > player.getY() + .7)
+                            ? .42 : (player.getDeltaMovement().y - .08) * .98;
+                    player.setDeltaMovement(0, dy, 0);
+                    player.move(net.minecraft.world.entity.MoverType.PLAYER,
+                            delta.normalize().scale(Math.min(.15, delta.length())).add(0, dy, 0));
+                }
                 if (player.getBoundingBox().inflate(1, .5, 1).intersects(gift.getBoundingBox())) gift.playerTouch(player);
             }
             if (h.getTick() == LIMIT - 2 && !journal.received().contains(project.dream))
-                h.fail("Incomplete " + project + ": " + Dreams.answer(player, Dreams.QUESTION) + " " + oleg.autonomy().taskPreview());
+                h.fail("Incomplete " + project + ": " + Dreams.answer(player, Dreams.QUESTION) + " " + oleg.autonomy().taskPreview()
+                        + ", feet " + h.relativePos(oleg.blockPosition()) + ", heading for " + oleg.getNavigation().getTargetPos()
+                        + ", bag " + oleg.getStoredItemsSummary());
             if (!journal.received().contains(project.dream)) return;
             h.assertTrue(DreamWorkshop.finished(player, project) && player.getMaxHealth() == 22, "Missing finished project or first heart");
             h.assertTrue(player.getInventory().countItem(DreamArtifacts.item(project.dream)) == 1, "Missing physical gift");
