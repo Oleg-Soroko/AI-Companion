@@ -32,7 +32,7 @@ public final class CompanionDreamSurvivalTests {
     @GameTest(template = "tall_tree", batch = "dream_herd", timeoutTicks = 400)
     public static void freeCowsWalkThroughTheUnfinishedEntrance(GameTestHelper h) {
         var center = new BlockPos(16, 4, 16);
-        for (var pos : BlockPos.betweenClosed(3, 3, 3, 28, 8, 28))
+        for (var pos : BlockPos.betweenClosed(1, 3, 1, 30, 8, 30))
             h.setBlock(pos, pos.getY() == 3 ? Blocks.GRASS_BLOCK : Blocks.AIR);
         var pieces = DreamWorkshop.plan(DreamProject.RESERVE).pieces();
         for (var piece : pieces.subList(0, pieces.size() - 3)) h.setBlock(center.offset(piece.offset()), piece.state());
@@ -42,7 +42,11 @@ public final class CompanionDreamSurvivalTests {
         h.assertTrue(!DreamWorkshop.herdInside(h.getLevel(), site), "Animals outside the fence counted as sheltered");
         h.onEachTick(() -> {
             if (h.getTick() % 20 == 0) DreamWorkshop.invitePair(h.getLevel(), site);
-            if (!DreamWorkshop.herdInside(h.getLevel(), site)) return;
+            if (!DreamWorkshop.herdInside(h.getLevel(), site)) {
+                if (h.getTick() >= 398) h.fail("Cows relative to centre: " + left.blockPosition().subtract(site)
+                        + ", " + right.blockPosition().subtract(site) + "; " + DreamWorkshop.needs(h.getLevel(), DreamProject.RESERVE, site));
+                return;
+            }
             h.assertTrue(left.isAlive() && right.isAlive() && !left.isLeashed() && !right.isLeashed(), "Herd was not free");
             h.succeed();
         });
@@ -84,6 +88,9 @@ public final class CompanionDreamSurvivalTests {
                 h.setBlock(x + i, 9, z + j, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
         }
         if (project == DreamProject.RESERVE) {
+            // The only 11 x 11 grassy interior is centred five blocks west and three north of Oleg.
+            for (var cell : BlockPos.betweenClosed(1, 3, 1, 30, 3, 30))
+                if (Math.abs(cell.getX() - 11) > 5 || Math.abs(cell.getZ() - 13) > 5) h.setBlock(cell, Blocks.STONE);
             h.setBlock(10, 3, 10, Blocks.WATER);
             h.setBlock(11, 3, 10, Blocks.WATER);
             h.spawn(EntityType.COW, 10, 4, 13).setNoAi(true);

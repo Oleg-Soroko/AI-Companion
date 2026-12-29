@@ -110,8 +110,11 @@ final class CompanionDreamWork {
         // Search the loaded workplace only. Never clear a building, tree or hillside for a dream.
         if ((next == DreamProject.RESERVE || next == DreamProject.KINGDOM)
                 && near(level, anchor) && fits(level, next, anchor)) return anchor;
-        for (int step : new int[]{4, 2}) {
-            for (int r = 4; r <= 16; r += step) for (int x = -r; x <= r; x += step) for (int z = -r; z <= r; z += step) {
+        // A meadow may fit exactly between two slopes. Sampling only even offsets misses it.
+        boolean meadow = next == DreamProject.RESERVE;
+        int limit = meadow ? CompanionAutonomy.LEASH : 16;
+        for (int step : meadow ? new int[]{1} : new int[]{4, 2}) {
+            for (int r = meadow ? 1 : 4; r <= limit; r += step) for (int x = -r; x <= r; x += step) for (int z = -r; z <= r; z += step) {
                 if (Math.max(Math.abs(x), Math.abs(z)) != r || step == 2 && x % 4 == 0 && z % 4 == 0) continue;
                 var column = anchor.offset(x, 0, z);
                 if (!near(level, column)) continue;
