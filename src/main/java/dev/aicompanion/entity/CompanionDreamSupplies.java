@@ -76,22 +76,30 @@ final class CompanionDreamSupplies {
                 if (soil > 0) return new Order("gather_dirt", Math.min(32, soil), "Собираю землю для временной опоры.");
             }
         }
-        int logs = 0;
+        int logs = 0, sticks = 0;
+        var woodStock = new LinkedHashMap<Item, Integer>();
         for (var stack : owner.companionInventory) {
-            if (stack.is(ItemTags.LOGS) && boards(stack) != Items.AIR) logs += available(owner, stack);
-            else if (stack.is(ItemTags.PLANKS)) planks -= available(owner, stack);
+            int amount = available(owner, stack);
+            if (amount == 0) continue;
+            if (stack.is(ItemTags.LOGS) && boards(stack) != Items.AIR) {
+                logs += amount;
+                woodStock.merge(boards(stack), 4 * amount, Integer::sum);
+            } else if (stack.is(ItemTags.PLANKS)) {
+                planks -= amount;
+                woodStock.merge(stack.getItem(), amount, Integer::sum);
+            } else if (stack.is(Items.STICK)) sticks += amount;
             else for (var need : needs.entrySet()) if (matches(stack, need.getKey()))
-                need.setValue(need.getValue() - available(owner, stack));
+                need.setValue(need.getValue() - amount);
         }
         needs.values().removeIf(n -> n <= 0);
-        int timber = Math.max(0, planks);
-        for (var e : needs.entrySet()) {
-            int n = e.getValue();
-            if (e.getKey() == Items.CHISELED_BOOKSHELF) timber += n * 6 + 3 * ((n + 2) / 3);
-            else if (e.getKey() == Items.OAK_FENCE) timber += 5 * ((n + 2) / 3);
-            else timber += 4 * n;
-        }
-        int shortfall = 1 + (timber + 3) / 4 + (needs.isEmpty() || owner.hasCraftingTableNearby() ? 0 : 1) - logs;
+        // Surplus boards and sticks from earlier projects can go straight into the next recipe.
+        int fences = (needs.getOrDefault(Items.OAK_FENCE, 0) + 2) / 3;
+        int gates = needs.getOrDefault(Items.OAK_FENCE_GATE, 0);
+        int stickBatches = (Math.max(0, 2 * fences + 4 * gates - sticks) + 3) / 4;
+        int shelves = needs.getOrDefault(Items.CHISELED_BOOKSHELF, 0);
+        int timber = planks + 4 * fences + 2 * gates + 2 * stickBatches + 6 * shelves + 3 * ((shelves + 1) / 2);
+        if (!needs.isEmpty() && !owner.hasCraftingTableNearby() && slot(owner, Items.CRAFTING_TABLE) < 0) timber += 4;
+        int shortfall = 1 + (Math.max(0, timber) + 3) / 4 - logs;
         if (shortfall > 0) return new Order("gather_wood", Math.min(16, shortfall), "Заготавливаю дерево для мечты.");
         if (needs.isEmpty() && planks <= 0) return null;
         // The same recipe and physical workbench rules as a direct crafting order.
@@ -104,9 +112,8 @@ final class CompanionDreamSupplies {
             Map.Entry<Item, Integer> next = needs.entrySet().iterator().next();
             item = next.getKey();
             if (item == Items.OAK_FENCE || item == Items.OAK_FENCE_GATE) {
-                var largest = owner.companionInventory.stream().filter(s -> s.is(ItemTags.LOGS) && available(owner, s) > 0)
-                        .max(java.util.Comparator.comparingInt(ItemStack::getCount)).orElseThrow();
-                String wood = BuiltInRegistries.ITEM.getKey(boards(largest)).getPath().replaceFirst("_planks$", "");
+                var largest = woodStock.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow();
+                String wood = BuiltInRegistries.ITEM.getKey(largest.getKey()).getPath().replaceFirst("_planks$", "");
                 item = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(
                         wood + (item == Items.OAK_FENCE ? "_fence" : "_fence_gate")));
             }
@@ -117,6 +124,9 @@ final class CompanionDreamSupplies {
             count = Math.min(32, Math.min(wood.getCount() * 4, planks));
         }
         var result = owner.craftItemResult(BuiltInRegistries.ITEM.getKey(item).toString(), count);
+        // Mixed woods may cover the total but still fall short of one same-wood recipe.
+        if (result.status() == CompanionActionResult.Status.SHORTAGE)
+            return new Order("gather_wood", 1, "Нужна ещё древесина для крафта.");
         return result.success() ? new Order("craft", 0, "Готовлю детали на верстаке.") : new Order("wait", 0, result.message());
     }
 }

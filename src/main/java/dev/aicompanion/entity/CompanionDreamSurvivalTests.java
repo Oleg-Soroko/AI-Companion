@@ -9,6 +9,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -50,6 +52,29 @@ public final class CompanionDreamSurvivalTests {
             h.assertTrue(left.isAlive() && right.isAlive() && !left.isLeashed() && !right.isLeashed(), "Herd was not free");
             h.succeed();
         });
+    }
+
+    @GameTest(template = "tall_tree")
+    public static void leftoverTimberFinishesTheMeadowWithoutAnotherTree(GameTestHelper h) {
+        var oleg = h.spawn(AICompanionMod.COMPANION.get(), 16, 4, 16);
+        var base = h.absolutePos(new BlockPos(8, 4, 8));
+        for (var p : BlockPos.betweenClosed(1, 3, 1, 20, 8, 20))
+            h.setBlock(p, p.getY() == 3 ? Blocks.GRASS_BLOCK : Blocks.AIR);
+        oleg.clearContent();
+        // 48 fence sections, one gate, 21 roof and post blocks, one log and one board for the gift.
+        oleg.setItem(0, new ItemStack(Items.ACACIA_LOG, 12));
+        oleg.setItem(1, new ItemStack(Items.ACACIA_PLANKS, 44));
+        oleg.setItem(2, new ItemStack(Items.STICK, 36));
+        oleg.setItem(3, new ItemStack(Items.CRAFTING_TABLE));
+        for (int i = 0; i < 16; i++) {
+            var order = CompanionDreamSupplies.prepare(oleg, h.getLevel(), DreamProject.RESERVE, base, false);
+            if (order == null) break;
+            h.assertTrue(order.action().equals("craft"), "Had enough supplies but got " + order);
+        }
+        h.assertTrue(oleg.countItem(Items.ACACIA_FENCE) == 48 && oleg.countItem(Items.ACACIA_FENCE_GATE) == 1
+                && oleg.countItem(Items.ACACIA_PLANKS) == 22 && oleg.countItem(Items.ACACIA_LOG) == 1,
+                "Did not preserve building and gift supplies");
+        h.succeed();
     }
 
     @GameTest(template = "tall_tree", batch = "dream_fort", timeoutTicks = LIMIT)
