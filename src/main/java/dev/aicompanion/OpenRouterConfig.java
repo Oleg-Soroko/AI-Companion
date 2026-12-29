@@ -64,6 +64,10 @@ public final class OpenRouterConfig {
             .comment("Let the companion swear. Off: the prompt asks for none, and a swear word of the model still gets a mild one instead or is cut out.")
             .translation("config.aicompanion.swearing")
             .define("swearing", true);
+    public static final ModConfigSpec.BooleanValue DREAMS = BUILDER
+            .comment("Keep track of Oleg's dreams. Switching off pauses progress and keeps earned hearts.")
+            .translation("config.aicompanion.dreams")
+            .define("dreams", true);
     public static final ModConfigSpec.BooleanValue ACTIVITY_OFFERS = BUILDER
             .comment("Let Oleg suggest available work and start it after the player agrees.")
             .translation("config.aicompanion.activity_offers")
